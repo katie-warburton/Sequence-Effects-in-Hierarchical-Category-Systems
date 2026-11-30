@@ -1,0 +1,210 @@
+---
+title: "Hypothesis 1 (Old Mclogit Version)"
+author: "Katie Warburton"
+format: html
+editor: visual
+execute:
+    code-fold: true
+    code-summary: "Show the code"
+---
+
+### Imports
+
+```{r message=FALSE, warning=FALSE, results='hide'}
+library(stringr) 
+library(tidyverse) 
+library(dplyr) 
+library(ggplot2) 
+library(lmtest) 
+library(lme4)
+library(mclogit) 
+library("rcompanion")
+
+
+set.seed(13)
+```
+
+This was the original, pre-registered multi-level analyses of the overall order effects. However, the models were estimating no participant effects (which seemed highly unlikely given the participant random effects of the models used for hypotheses 1b-d, 2, and 3). Depending on the optimizer, the model would have convergence errors, and/or converge to different results.
+
+Additionally, the use of quasi-likelihoods meant that the models could not be compared using likelihood methods like we intially thought. Thus we dropped down to models with only fixed effects in our frequentist analysis and included a model with random participant and stimuli intercepts in a supplementary bayesian analysis.
+
+This file formed the basis of table 1 in an early verison of the project published in Cogsci 2026 (see <https://escholarship.org/uc/item/2vr4b32c>) and is retained for transparency. There is a discrepency between the numbers (specifically in magnitude of the fixed effects, but not direction) here and in the table for the **right-shifted data** due to errors in the initial analysis, but otherwise the results should line up.
+
+Generally, the fixed effect agree in direction with the results in the current frequentist, main text analysis (see Hypothesis 1-alltogether.qmd). This is likely because the model was estimating minimal participant random effects and behaving quite similarly to the fixed effect model.
+
+### Data
+
+```{r}
+df <- read.csv('../Data/processed_human_data.csv',  na.strings=c("","NA"))  
+items <- sprintf("I%02d", 9:23)
+```
+
+## Hypothesis 1a
+
+Order affects the assignment of items to categories A, B, X
+
+```{r}
+df_1a <- df[df$ORDER != 'a',]
+long_1a <- df_1a %>% pivot_longer(cols=all_of(items), 
+                                  values_to = 'CAT', 
+                                  names_to = 'ITEM') %>% 
+  drop_na() %>% 
+  select(all_of(c('P_ID', 'DEPTH', 'LOC', 'ORDER', 'CAT', 'STIMULI', 'POOL', 'ITEM')))
+
+long_1a$CAT <- relevel(as.factor(long_1a$CAT), ref='X')
+long_1a$ORDER <- relevel(as.factor(long_1a$ORDER), ref='m')
+
+```
+
+### Left
+
+```{r}
+df_L <- long_1a[long_1a$LOC == 'L',]
+
+lm_1 <- mblogit(
+   formula = CAT ~ 1 + ORDER,
+   random = list(~1|STIMULI, ~1|P_ID),
+    control = mmclogit.control(inner.optimizer = 'BFGS' ),
+   data = df_L)
+
+lm_0 <- mblogit(
+   formula = CAT ~ 1,
+   random = list( ~1|STIMULI, ~1|P_ID),
+    control = mmclogit.control(inner.optimizer = 'BFGS' ),
+   data = df_L)
+
+l_anova <- anova(lm_0, lm_1, test='F')
+l_anova
+```
+
+```{r}
+summary(lm_1)
+```
+
+```{r}
+coefs <- round(coef(lm_1), 2)
+ci <- round(confint(lm_1), 2)
+
+print("L vs. X")
+sprintf('Intercept: %s & [%s, %s]', coefs[["L~(Intercept)"]], ci[1,1], ci[1, 2])
+sprintf('Forward: %s & [%s, %s]', coefs[["L~ORDERf"]], ci[5,1], ci[5, 2])
+sprintf('Backward: %s & [%s, %s]', coefs[["L~ORDERb"]], ci[3,1], ci[3, 2])
+print("")
+print("R vs. X")
+sprintf('Intercept: %s & [%s, %s]', coefs[["R~(Intercept)"]], ci[2,1], ci[2, 2])
+sprintf('Forward: %s & [%s, %s]', coefs[["R~ORDERf"]], ci[6,1], ci[6, 2])
+sprintf('Backward: %s & [%s, %s]', coefs[["R~ORDERb"]], ci[4,1], ci[4, 2])
+```
+
+### Centered
+
+```{r}
+df_C <- long_1a[long_1a$LOC == 'C',]
+
+cm_1 <- mblogit(
+   formula = CAT ~ 1 + ORDER,
+   random = list(~1|STIMULI, ~1|P_ID),
+   control = mmclogit.control(inner.optimizer = 'BFGS'),
+   data = df_C)
+
+cm_0 <- mblogit(
+   formula = CAT ~ 1,
+   random = list(~1|STIMULI, ~1|P_ID),
+   control = mmclogit.control(inner.optimizer = 'BFGS' ),
+   data = df_C)
+
+c_anova <- anova(cm_0, cm_1, test='Chisq')
+c_anova
+```
+
+```{r}
+coef <- round(coef(cm_1), 2)
+ci <- round(confint(cm_1), 2)
+
+print("L vs. X")
+sprintf('Intercept: %s & [%s, %s]', coef[["L~(Intercept)"]], ci[1,1], ci[1, 2])
+sprintf('Forward: %s & [%s, %s]', coef[["L~ORDERf"]], ci[5,1], ci[5, 2])
+sprintf('Backward: %s & [%s, %s]', coef[["L~ORDERb"]], ci[3,1], ci[3, 2])
+print("")
+print("R vs. X")
+sprintf('Intercept: %s & [%s, %s]', coef[["R~(Intercept)"]], ci[2,1], ci[2, 2])
+sprintf('Forward: %s & [%s, %s]', coef[["R~ORDERf"]], ci[6,1], ci[6, 2])
+sprintf('Backward: %s & [%s, %s]', coef[["R~ORDERb"]], ci[4,1], ci[4, 2])
+```
+
+### Right
+
+```{r}
+df_R <- long_1a[long_1a$LOC == 'R',]
+
+rm_1 <- mblogit(
+   formula = CAT ~ 1 + ORDER,
+   random = list(~1|P_ID),
+   control = mmclogit.control(inner.optimizer = "BFGS"),
+   data = df_R)
+
+rm_0 <- mblogit(
+   formula = CAT ~ 1,
+   random = list(~1|P_ID),
+    control = mmclogit.control(inner.optimizer = "BFGS"),
+   data = df_R)
+
+r_anova <- anova(rm_0, rm_1, test = "F")
+r_anova
+```
+
+```{r}
+rm_1
+```
+
+```{r}
+coef <- round(coef(rm_1), 2)
+ci <- round(confint(rm_1), 2)
+
+print('L vs. X')
+sprintf('Intercept: %s & [%s, %s]', coef[["L~(Intercept)"]], ci[1,1], ci[1, 2])
+sprintf('Forward: %s & [%s, %s]', coef[["L~ORDERf"]], ci[5,1], ci[5, 2])
+sprintf('Backward: %s & [%s, %s]', coef[["L~ORDERb"]], ci[3,1], ci[3, 2])
+
+print("")
+print('R vs. X')
+sprintf('Itercept: %s & [%s, %s]', coef[["R~(Intercept)"]], ci[2,1], ci[2, 2])
+sprintf('Forward: %s & [%s, %s]', coef[["R~ORDERf"]], ci[6,1], ci[6, 2])
+sprintf('Backward: %s & [%s, %s]', coef[["R~ORDERb"]], ci[4,1], ci[4, 2])
+```
+
+### Overall
+
+```{r}
+m_1 <- mblogit(
+   formula = CAT ~ 1 + ORDER,
+   random = list(~1|STIMULI, ~1|P_ID, ~1|LOC), 
+   control = mmclogit.control(inner.optimizer = "BFGS"),
+   data = long_1a)
+
+m_0 <- mblogit(
+   formula = CAT ~ 1,
+   random = list(~1|STIMULI, ~1|P_ID, ~1|LOC), 
+   control = mmclogit.control(inner.optimizer = "BFGS"),
+   data = long_1a)
+
+o_anova <- anova(m_0, m_1, test = "Chisq")
+o_anova
+```
+
+```{r}
+coef <- round(coef(m_1), 2)
+ci <- round(confint(m_1), 2)
+
+print('L vs. X')
+sprintf('Intercept: %s & [%s, %s]', coef[["L~(Intercept)"]], ci[1,1], ci[1, 2])
+sprintf('Forward: %s & [%s, %s]', coef[["L~ORDERf"]], ci[5,1], ci[5, 2])
+sprintf('Backward: %s & [%s, %s]', coef[["L~ORDERb"]], ci[3,1], ci[3, 2])
+
+
+print('R vs. X')
+sprintf('Intercept: %s & [%s, %s]', coef[["R~(Intercept)"]], ci[2,1], ci[2, 2])
+
+sprintf('Forward: %s & [%s, %s]', coef[["R~ORDERf"]], ci[6,1], ci[6, 2])
+sprintf('Backward: %s & [%s, %s]', coef[["R~ORDERb"]], ci[4,1], ci[4, 2])
+```
