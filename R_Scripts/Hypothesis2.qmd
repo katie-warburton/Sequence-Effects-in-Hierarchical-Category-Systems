@@ -5,7 +5,7 @@ format: html
 editor: visual
 ---
 
-### Imports
+## Imports
 
 ```{r message=FALSE, warning=FALSE, results='hide'}
 library(stringr) 
@@ -14,40 +14,39 @@ library(dplyr)
 library(lme4) 
 library(ggplot2) 
 library(lmtest) 
-
-set.seed(13)
+library(tidyverse)
 ```
 
-### Data
-
-```{r}
-df <- read.csv('../Data/hyp2_df_long.csv',  na.strings=c("","NA"))  
-```
-
-### Hypothesis
+## Hypothesis
 
 Because items are encountered in roughly sequential order (w.r.t. their order in 1D space), items are more likely to be assigned to the same category as the initial item in that sequence (e.g. if a participant assigns the first item to a new category, X, then the likelihood of all subsequent items being assigned to X increases).
 
-### Frequentist
+## Frequentist
 
 The hypothesis is supported if M1 has an intercept \> 0 and a LRT favours M1 over M0 (p \< .05). 
 
+### Human
+
 ```{r}
-m1 <- glmer(SAME ~ 1  + (1|P_ID) + (1|STIMULI),
-            family = binomial,
-            data = df)
+df <- read.csv('../Data/human_hyp2_df.csv',  na.strings=c("","NA"))  
 
-m1.1 <- glmer(SAME ~ 1 + (1|POOL/P_ID) + (1|STIMULI),
-            family = binomial,
-            data = df)
-
-lrtest(m1, m1.1)
+df_long <- df %>% pivot_longer(cols=all_of(c('OTH_1', 'OTH_2', 'OTH_3', 'OTH_4', 
+                                  'OTH_5', 'OTH_6', 'OTH_7', 'OTH_8')), 
+                                  values_to = 'SAME', 
+                                  names_to = 'ITEM') %>% 
+  drop_na() %>% 
+  select(all_of(c('P_ID', 'DEPTH', 'LOC', 'ORDER', 'SAME', 'STIMULI', 'FIRST', 'FIRST_IT', 'POOL', 'ITEM')))
 ```
 
 ```{r}
-m0 <- glmer(SAME ~ 0 + (1|P_ID) + (1|STIMULI),
+set.seed(13)
+m1 <- glmer(SAME ~ 1  + (1|STIMULI) + (1|P_ID),
             family = binomial,
-            data = df)
+            data = df_long)
+
+m0 <- glmer(SAME ~ 0 + (1|STIMULI) + (1|P_ID),
+            family = binomial,
+            data = df_long)
 
 lrtest(m0, m1)
 round(fixef(m1), 2)
@@ -56,24 +55,33 @@ round(confint(m1, parm='beta_', method='Wald'), 2)
 intercept <- coef(summary(m1))[1]
 prob <- exp(intercept) / (1 + exp(intercept))
 
+VarCorr(m1)
 print(prob)
 ```
 
-Simulated
+### Simulated
 
 ```{r}
-sim_df <- read.csv('../Data/sim_hyp2_df_long.csv',  na.strings=c("","NA"))  
+sim_df <- read.csv('../Data/simulated_hyp2_df.csv',  na.strings=c("","NA"))  
+sim_df <- rename(sim_df, TRIAL = P_ID)
+sim_df_long <- sim_df %>% pivot_longer(cols=all_of(c('OTH_1', 'OTH_2', 'OTH_3', 'OTH_4', 
+                                  'OTH_5', 'OTH_6', 'OTH_7', 'OTH_8')), 
+                                  values_to = 'SAME', 
+                                  names_to = 'ITEM') %>% 
+  drop_na() %>% 
+  select(all_of(c('TRIAL', 'DEPTH', 'LOC', 'ORDER', 'SAME', 'STIMULI', 'FIRST', 'FIRST_IT', 'POOL', 'ITEM')))
 ```
 
 ```{r}
-m1 <- glmer(SAME ~ 1 + (1|P_ID),
+set.seed(13)
+m1 <- glmer(SAME ~ 1 + (1|TRIAL),
             family = binomial,
-            data = sim_df,
+            data = sim_df_long,
             control = glmerControl(optimizer = "bobyqa"))
 
-m0 <- glmer(SAME ~ 0 + (1|P_ID),
+m0 <- glmer(SAME ~ 0 + (1|TRIAL),
             family = binomial,
-            data = sim_df,
+            data = sim_df_long,
             control = glmerControl(optimizer = "bobyqa"))
 
 lrtest(m0, m1)
@@ -85,6 +93,48 @@ intercept <- coef(summary(m1))[1]
 prob <- exp(intercept) / (1 + exp(intercept))
 
 print(prob)
+```
 
-print(m1)
+## Bayesian
+
+```{r}
+library(brms)
+library(bayesplot)
+library(reshape2)
+library(bridgesampling)
+```
+
+### Human
+
+```{r}
+set.seed(1329)
+fit_2 <- brm(
+  SAME ~ 1  + (1|STIMULI) + (1|P_ID),
+  data = df_long,
+  control = list(adapt_delta = 0.99),
+  iter = 4000,
+  warmup = 2000,
+  family = bernoulli(link = "logit"),
+  cores = 4,
+  seed = 1234,
+  file='fit_2_randint')
+summary(fit_2)           
+
+```
+
+### Simulated
+
+```{r}
+fit_2_sim <- brm(
+  SAME ~ 1  + (1|TRIAL),
+  data = sim_df_long,
+  control = list(adapt_delta = 0.99),
+  family = bernoulli(link = "logit"),
+  cores = 4,
+  iter = 4000,
+  warmup = 2000,
+  seed = 2345,
+  file='fit_2_sim_randint')
+summary(fit_2_sim)           
+
 ```

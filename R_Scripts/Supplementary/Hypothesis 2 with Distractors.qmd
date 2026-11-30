@@ -1,0 +1,54 @@
+---
+title: "Hypothesis 2 -- With Distractors"
+format: html
+editor: visual
+---
+
+## Imports
+
+```{r}
+library(stringr) 
+library(tidyverse) 
+library(dplyr) 
+library(lme4) 
+library(ggplot2) 
+library(lmtest) 
+library(tidyverse)
+```
+
+## Data 
+
+```{r}
+df <- read.csv('../../Data/human_hyp2_df_with_distractors.csv',  na.strings=c("","NA"))  
+
+df_long <- df %>% pivot_longer(cols=all_of(c('OTH_1', 'OTH_2', 'OTH_3', 'OTH_4', 
+                                  'OTH_5', 'OTH_6', 'OTH_7', 'OTH_8', 'DIST_9',
+                                  'DIST_10', 'DIST_11', 'DIST_12')), 
+                                  values_to = 'SAME', 
+                                  names_to = 'ITEM') %>% 
+  drop_na() %>% 
+  select(all_of(c('P_ID', 'DEPTH', 'LOC', 'ORDER', 'SAME', 'STIMULI', 'FIRST', 'FIRST_IT', 'POOL', 'ITEM')))
+```
+
+```{r}
+df_long <- df_long %>% mutate(IS_DIST = 
+                                ifelse(ITEM %in% c('DIST_9',
+                                  'DIST_10', 'DIST_11', 'DIST_12'), 1, 0),
+                              IS_X = ifelse(FIRST == 'X', 1, 0))
+                        
+
+df_long$FIRST <- as.factor(df_long$FIRST)
+df_long$FIRST <- relevel(df_long$FIRST, ref = "X")
+
+m3 <- glmer(SAME ~ 1  + IS_X*IS_DIST + (1|STIMULI) + (1|P_ID),
+            family = binomial,
+            data = df_long)
+
+summary(m3)
+
+```
+
+```{r}
+round(fixef(m3), 2)
+round(confint(m3, method='Wald', parm = "beta_"), 2)
+```
