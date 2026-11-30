@@ -1,0 +1,606 @@
+---
+title: "Hypothesis 1"
+author: "Katie Warburton"
+format: html
+editor: visual
+execute:
+    code-fold: true
+    code-summary: "Show the code"
+---
+
+### Imports
+
+```{r message=FALSE, warning=FALSE, results='hide'}
+library(stringr) 
+library(tidyverse) 
+library(dplyr) 
+library(ggplot2) 
+library(lmtest) 
+library(lme4)
+library(nnet)
+
+```
+
+## Hypothesis 1
+
+Order affects the assignment of items to categories A, B, X
+
+## Frequentist
+
+### Human
+
+```{r}
+df <- read.csv('../Data/processed_human_data.csv',  na.strings=c("","NA"))  
+items <- sprintf("I%02d", 9:23)
+```
+
+```{r}
+df_1a <- df[df$ORDER != 'a',]
+long_1a <- df_1a %>% pivot_longer(cols=all_of(items), 
+                                  values_to = 'CAT', 
+                                  names_to = 'ITEM') %>% 
+  drop_na() %>% 
+  select(all_of(c('P_ID', 'DEPTH', 'LOC', 'ORDER', 'CAT', 'STIMULI', 'POOL', 'ITEM')))
+
+long_1a$CAT <- relevel(as.factor(long_1a$CAT), ref='X')
+long_1a$ORDER <- relevel(as.factor(long_1a$ORDER), ref='m')
+long_1a$STIMULI <- as.factor(long_1a$STIMULI)
+
+```
+
+### Left
+
+```{r}
+df_L <- long_1a[long_1a$LOC == 'L',]
+
+lm_1 <- multinom(CAT ~ 1 + ORDER,
+              data = df_L)
+
+lm_0 <- multinom(CAT ~ 1,
+              data = df_L)
+
+lrtest(lm_1, lm_0)
+
+```
+
+```{r}
+coefs <- round(coef(lm_1), 2)
+ci <- round(confint(lm_1), 2)
+print("Human - Left")
+print('L Vs. X')
+sprintf('Intercept: %s & [%s,~%s]', coefs[1,1], ci[1,1,1], ci[1,2, 1])
+sprintf('Forward: %s & [%s, %s]', coefs[1,3], ci[3,1, 1], ci[3,2,1])
+sprintf('Backward: %s & [%s, %s]', coefs[1,2], ci[2,1,1], ci[2, 2, 1])
+print("")
+print("R Vs. X")
+sprintf('Intercept: %s & [%s,~%s]', coefs[2,1], ci[1,1,2], ci[1, 2, 2])
+sprintf('Forward: %s & [%s,~ %s]', coefs[2,3], ci[3,1,2], ci[3, 2,2])
+sprintf('Backward: %s & [%s,~%s]', coefs[2,2], ci[2,1,2], ci[2, 2,2])
+```
+
+### Centered
+
+```{r}
+df_C <- long_1a[long_1a$LOC == 'C',]
+
+
+cm_1 <- multinom(CAT ~ 1 + ORDER,
+              data = df_C)
+
+cm_0 <- multinom(CAT ~ 1,
+              data = df_C)
+
+lrtest(cm_1, cm_0)
+```
+
+```{r}
+coefs <- round(coef(cm_1), 2)
+ci <- round(confint(cm_1), 2)
+print("Human - Centred")
+print('L Vs. X')
+sprintf('Intercept: %s & [%s,~%s]', coefs[1,1], ci[1,1,1], ci[1,2, 1])
+sprintf('Forward: %s & [%s, %s]', coefs[1,3], ci[3,1, 1], ci[3,2,1])
+sprintf('Backawrd: %s & [%s, %s]', coefs[1,2], ci[2,1,1], ci[2, 2, 1])
+print("")
+print("R vs. X")
+sprintf('Intercept: %s & [%s,~%s]', coefs[2,1], ci[1,1,2], ci[1, 2, 2])
+sprintf('Forward: %s & [%s,~ %s]', coefs[2,3], ci[3,1,2], ci[3, 2,2])
+sprintf('Backward: %s & [%s,~%s]', coefs[2,2], ci[2,1,2], ci[2, 2,2])
+```
+
+### Right
+
+```{r}
+df_R <- long_1a[long_1a$LOC == 'R',]
+
+rm_1 <- multinom(CAT ~ 1 + ORDER,
+              data = df_R)
+
+rm_0 <- multinom(CAT ~ 1,
+              data = df_R)
+
+lrtest(rm_1, rm_0)
+```
+
+```{r}
+coefs <- round(coef(rm_1), 2)
+ci <- round(confint(rm_1), 2)
+print("Human - Right")
+print('L Vs. X')
+sprintf('Intercept: %s & [%s,~%s]', coefs[1,1], ci[1,1,1], ci[1,2, 1])
+sprintf('Forward: %s & [%s, %s]', coefs[1,3], ci[3,1, 1], ci[3,2,1])
+sprintf('Backward: %s & [%s, %s]', coefs[1,2], ci[2,1,1], ci[2, 2, 1])
+print("")
+print("R vs. X")
+sprintf('Intercept: %s & [%s,~%s]', coefs[2,1], ci[1,1,2], ci[1, 2, 2])
+sprintf('Forward: %s & [%s,~ %s]', coefs[2,3], ci[3,1,2], ci[3, 2,2])
+sprintf('Backward: %s & [%s,~%s]', coefs[2,2], ci[2,1,2], ci[2, 2,2])
+```
+
+### Overall
+
+```{r}
+
+m_1 <- multinom(CAT ~ 1  +ORDER,
+              data = long_1a)
+
+m_0 <- multinom(CAT ~ 1,
+              data = long_1a)
+
+o_anova <- lrtest(m_0, m_1)
+o_anova
+```
+
+```{r}
+coefs <- round(coef(m_1), 2)
+ci <- round(confint(m_1), 2)
+print("Human - Overall")
+print("L vs. X")
+sprintf('Intercept: %s & [%s,~%s]', coefs[1,1], ci[1,1,1], ci[1,2, 1])
+sprintf('Forward: %s & [%s, %s]', coefs[1,3], ci[3,1, 1], ci[3,2,1])
+sprintf('Backward: %s & [%s, %s]', coefs[1,2], ci[2,1,1], ci[2, 2, 1])
+print("")
+print("R vs. X")
+sprintf('Intercept: %s & [%s,~%s]', coefs[2,1], ci[1,1,2], ci[1, 2, 2])
+sprintf('Forward: %s & [%s,~ %s]', coefs[2,3], ci[3,1,2], ci[3, 2,2])
+sprintf('Backward: %s & [%s,~%s]', coefs[2,2], ci[2,1,2], ci[2, 2,2])
+```
+
+### Simulated
+
+```{r}
+sim_df <- read.csv('../Data/processed_simulated_data.csv',  na.strings=c("","NA"))  
+items <- sprintf("I%02d", 9:23)
+```
+
+```{r}
+sim_df_1a <- sim_df[sim_df$ORDER != 'a',]
+sim_long_1a <- sim_df_1a %>% pivot_longer(cols=all_of(items), 
+                                  values_to = 'CAT') %>% 
+  drop_na() %>% 
+  select(all_of(c('P_ID', 'DEPTH', 'LOC', 'ORDER', 'CAT', 'STIMULI', 'POOL')))
+
+sim_long_1a$CAT <- relevel(as.factor(sim_long_1a$CAT), ref='X')
+sim_long_1a$ORDER <- relevel(as.factor(sim_long_1a$ORDER), ref='m')
+
+sim_long_1a <- rename(sim_long_1a, TRIAL = P_ID)
+sim_long_1a$CAT <- substr(sim_long_1a$CAT, 1, 1)
+sim_long_1a$CAT <- relevel(as.factor(sim_long_1a$CAT), ref='X')
+sim_long_1a$ORDER <- relevel(as.factor(sim_long_1a$ORDER), ref='m')
+```
+
+#### Left
+
+```{r}
+sim_df_L <- sim_long_1a[sim_long_1a$LOC == 'L',]
+
+
+lm_1 <- multinom(CAT ~ 1 + ORDER,
+              data = sim_df_L)
+
+lm_0 <- multinom(CAT ~ 1,
+              data = sim_df_L)
+
+lrtest(lm_1, lm_0)
+
+```
+
+```{r}
+coefs <- round(coef(lm_1), 2)
+ci <- round(confint(lm_1), 2)
+print("Simulated - Left")
+print("L vs. X")
+sprintf('Intercept: %s & [%s,~%s]', coefs[1,1], ci[1,1,1], ci[1,2, 1])
+sprintf('Forward: %s & [%s, %s]', coefs[1,3], ci[3,1, 1], ci[3,2,1])
+sprintf('Backward: %s & [%s, %s]', coefs[1,2], ci[2,1,1], ci[2, 2, 1])
+print("")
+print("R vs. X")
+sprintf('Intercept: %s & [%s,~%s]', coefs[2,1], ci[1,1,2], ci[1, 2, 2])
+sprintf('Forward: %s & [%s,~ %s]', coefs[2,3], ci[3,1,2], ci[3, 2,2])
+sprintf('Backward: %s & [%s,~%s]', coefs[2,2], ci[2,1,2], ci[2, 2,2])
+```
+
+#### Centred
+
+```{r}
+sim_df_C <- sim_long_1a[sim_long_1a$LOC == 'C',]
+
+cm_1 <- multinom(CAT ~ 1 + ORDER,
+              data = sim_df_C)
+
+cm_0 <- multinom(CAT ~ 1,
+              data = sim_df_C)
+
+lrtest(cm_1, cm_0)
+```
+
+```{r}
+coefs <- round(coef(cm_1), 2)
+ci <- round(confint(cm_1), 2)
+print("Simulated - Centred")
+print("L vs. X")
+sprintf('Intercept: %s & [%s,%s]', coefs[1,1], ci[1,1,1], ci[1,2, 1])
+sprintf('Forward: %s & [%s, %s]', coefs[1,3], ci[3,1, 1], ci[3,2,1])
+sprintf('Backward: %s & [%s, %s]', coefs[1,2], ci[2,1,1], ci[2, 2, 1])
+print("R Vs. X")
+print("")
+sprintf('Interecept: %s & [%s,%s]', coefs[2,1], ci[1,1,2], ci[1, 2, 2])
+sprintf('Forward: %s & [%s, %s]', coefs[2,3], ci[3,1,2], ci[3, 2,2])
+sprintf('Backward: %s & [%s,%s]', coefs[2,2], ci[2,1,2], ci[2, 2,2])
+```
+
+#### Right
+
+```{r}
+sim_df_R <- sim_long_1a[sim_long_1a$LOC == 'R',]
+
+
+rm_1 <- multinom(CAT ~ 1 + ORDER,
+              data = sim_df_R)
+
+rm_0 <- multinom(CAT ~ 1,
+              data = sim_df_R)
+
+lrtest(rm_1, rm_0)
+```
+
+```{r}
+coefs <- round(coef(rm_1), 2)
+ci <- round(confint(rm_1), 2)
+print("Simulated - Right")
+print('L Vs. X')
+sprintf('Intercept: %s & [%s,%s]', coefs[1,1], ci[1,1,1], ci[1,2, 1])
+sprintf('Forward: %s & [%s, %s]', coefs[1,3], ci[3,1, 1], ci[3,2,1])
+sprintf('Backward: %s & [%s, %s]', coefs[1,2], ci[2,1,1], ci[2, 2, 1])
+print("")
+print("R vs. X")
+sprintf('Intercept: %s & [%s,%s]', coefs[2,1], ci[1,1,2], ci[1, 2, 2])
+sprintf('Forward: %s & [%s, %s]', coefs[2,3], ci[3,1,2], ci[3, 2,2])
+sprintf('Backward: %s & [%s,%s]', coefs[2,2], ci[2,1,2], ci[2, 2,2])
+```
+
+#### Overall
+
+```{r}
+m_1 <- multinom(CAT ~ 1 +ORDER,
+              data = sim_long_1a)
+
+m_0 <- multinom(CAT ~ 1,
+              data = sim_long_1a)
+
+o_anova <- lrtest(m_0, m_1)
+o_anova
+```
+
+```{r}
+coefs <- round(coef(m_1), 2)
+ci <- round(confint(m_1), 2)
+
+print("Simulated - Overall")
+print('L Vs. X')
+sprintf('Intercept: %s & [%s,%s]', coefs[1,1], ci[1,1,1], ci[1,2, 1])
+sprintf('Forward: %s & [%s, %s]', coefs[1,3], ci[3,1, 1], ci[3,2,1])
+sprintf('Backward: %s & [%s, %s]', coefs[1,2], ci[2,1,1], ci[2, 2, 1])
+print("")
+print('R Vs. X')
+sprintf('Intercept: %s & [%s,%s]', coefs[2,1], ci[1,1,2], ci[1, 2, 2])
+sprintf('Forward: %s & [%s, %s]', coefs[2,3], ci[3,1,2], ci[3, 2,2])
+sprintf('Backward: %s & [%s,%s]', coefs[2,2], ci[2,1,2], ci[2, 2,2])
+```
+
+## Bayesian
+
+```{r}
+library(brms)
+library(bayesplot)
+library(reshape2)
+library(bridgesampling)
+```
+
+```{r}
+priors_full <- c(
+  prior(normal(0, 2), class = "b", coef = "ORDERb", dpar = "muL"),
+  prior(normal(0, 2), class = "b", coef = "ORDERf", dpar = "muL"),
+
+  prior(normal(0, 2), class = "b", coef = "ORDERb", dpar = "muR"),
+  prior(normal(0, 2), class = "b", coef = "ORDERf", dpar = "muR"),
+  prior(normal(0, 2.5), class = "Intercept", dpar = "muL"),
+  prior(normal(0, 2.5), class = "Intercept", dpar = "muR"),
+  
+  prior(exponential(1), class = "sd", group = "P_ID", dpar = "muL"),
+  prior(exponential(1), class = "sd", group = "P_ID", dpar = "muR"),
+
+  prior(exponential(1), class = "sd", group = "STIMULI", dpar = "muL"),
+  prior(exponential(1), class = "sd", group = "STIMULI", dpar = "muR")
+)
+
+priors_null <- priors_full[7:10,]
+```
+
+### Human
+
+#### Left
+
+```{r}
+df_L <- long_1a[long_1a$LOC == 'L',]
+
+fit_L <- brm(
+  CAT ~ 1 + ORDER + (1|P_ID) + (1|STIMULI),
+  data = df_L,
+  family = categorical(link = "logit"),
+  cores = 4,
+  file = 'left_model_full',
+  warmup = 2000,
+  iter = 4000,
+  control = list(adapt_delta = 0.99),
+  prior = priors_full,
+  seed = 1020,
+  save_pars = save_pars(all = TRUE)
+)
+summary(fit_L)           
+```
+
+```{r}
+fit_L_null <- brm(
+  CAT ~ 1 + (1|P_ID) + (1|STIMULI),
+  data = df_L,
+  family = categorical(link = "logit"),
+  cores = 4,
+  file = 'left_model_null',
+  control = list(adapt_delta = 0.99),
+  prior = priors_null,
+  warmup = 2000,
+  iter = 4000,
+  save_pars = save_pars(all = TRUE),
+  seed = 2010,
+)
+
+fit_L    <- add_criterion(fit_L, "loo")
+fit_L_null <- add_criterion(fit_L_null, "loo")
+loo_compare(fit_L, fit_L_null)
+```
+
+#### Centred
+
+```{r}
+df_C <- long_1a[long_1a$LOC == 'C',]
+  
+fit_C <- brm(
+  CAT ~ 1 + ORDER + (1|P_ID) + (1|STIMULI),
+  data = df_C,
+  family = categorical(link = "logit"),
+  cores = 4,
+  file = 'centred_model_full',
+  control = list(adapt_delta = 0.99),
+  prior = priors_full,
+  seed = 139,
+  warmup = 2000,
+  iter = 4000,
+  save_pars = save_pars(all = TRUE)
+)
+
+summary(fit_C)
+```
+
+```{r}
+fit_C_null <- brm(
+  CAT ~ 1 + (1|P_ID) + (1|STIMULI),
+  data = df_C,
+  family = categorical(link = "logit"),
+  cores = 4,
+  file = 'centred_model_null',
+  control = list(adapt_delta = 0.99),
+  prior = priors_null,
+  seed = 184,
+  warmup = 2000,
+  iter = 4000,
+  save_pars = save_pars(all = TRUE)
+)
+
+fit_C    <- add_criterion(fit_C,    "loo")
+fit_C_null <- add_criterion(fit_C_null, "loo")
+loo_compare(fit_C, fit_C_null)
+```
+
+#### Right
+
+```{r}
+df_R <- long_1a[long_1a$LOC == 'R',]
+
+fit_R <- brm(
+  CAT ~ 1 + ORDER + (1|P_ID) + (1|STIMULI),
+  data = df_R,
+  family = categorical(link = "logit"),
+  cores = 4,
+  file = 'right_model_full',
+  control = list(adapt_delta = 0.99),
+  prior = priors_full,
+  seed = 101,
+  warmup = 2000,
+  iter = 4000,
+  save_pars = save_pars(all = TRUE)
+  )
+
+summary(fit_R)           
+```
+
+```{r}
+
+fit_R_null <- brm(
+  CAT ~ 1 + (1|P_ID) + (1|STIMULI),
+  data = df_R,
+  family = categorical(link = "logit"),
+  cores = 4,
+  file = 'right_model_null',
+  control = list(adapt_delta = 0.99),
+  prior = priors_null,
+  seed = 202,
+  save_pars = save_pars(all = TRUE)
+)
+
+fit_R    <- add_criterion(fit_R,    "loo")
+fit_R_null <- add_criterion(fit_R_null, "loo")
+loo_compare(fit_R, fit_R_null)
+```
+
+### Simulated
+
+```{r}
+priors_sim_full <- c(
+  prior(normal(0, 2), class = "b", coef = "ORDERb", dpar = "muL"),
+  prior(normal(0, 2), class = "b", coef = "ORDERf", dpar = "muL"),
+
+  prior(normal(0, 2), class = "b", coef = "ORDERb", dpar = "muR"),
+  prior(normal(0, 2), class = "b", coef = "ORDERf", dpar = "muR"),
+  prior(normal(0, 2.5), class = "Intercept", dpar = "muL"),
+  prior(normal(0, 2.5), class = "Intercept", dpar = "muR"),
+  
+  prior(exponential(1), class = "sd", group = "TRIAL", dpar = "muL"),
+  prior(exponential(1), class = "sd", group = "TRIAL", dpar = "muR")
+)
+
+priors_sim_null <- priors_sim_full[7:8,]
+```
+
+#### Left
+
+```{r}
+sim_df_L <- sim_long_1a[sim_long_1a$LOC == 'L',]
+
+fit_L <- brm(
+  CAT ~ 1 + ORDER + (1|TRIAL),
+  data = sim_df_L,
+  family = categorical(link = "logit"),
+  cores = 4,
+  warmup = 2000,
+  iter = 4000,
+  file = 'left_model_full_sim',
+  control = list(adapt_delta = 0.99),
+  prior = priors_sim_full,
+  seed = 3040,
+  save_pars = save_pars(all = TRUE)
+)
+```
+
+```{r}
+fit_L_null <- brm(
+  CAT ~ 1 + (1|TRIAL),
+  data = sim_df_L,
+  family = categorical(link = "logit"),
+  cores = 4,
+  file = 'left_model_null_sim',
+  control = list(adapt_delta = 0.99),
+  prior = priors_sim_null,
+  seed = 4030,
+  warmup = 2000,
+  iter = 4000,
+  save_pars = save_pars(all = TRUE)
+)
+
+fit_L    <- add_criterion(fit_L,    "loo")
+fit_L_null <- add_criterion(fit_L_null, "loo")
+loo_compare(fit_L, fit_L_null)
+```
+
+#### Centred
+
+```{r}
+sim_df_C <- sim_long_1a[sim_long_1a$LOC == 'C',]
+  
+fit_C <- brm(
+  CAT ~ 1 + ORDER + (1|TRIAL),
+  data = sim_df_C,
+  family = categorical(link = "logit"),
+  cores = 4,
+  file = 'centred_model_full_sim',
+  control = list(adapt_delta = 0.99),
+  prior = priors_sim_full,
+  seed = 238,
+  warmup = 2000,
+  iter = 4000,
+  save_pars = save_pars(all = TRUE)
+)
+summary(fit_C)
+```
+
+```{r}
+fit_C_null <- brm(
+  CAT ~ 1 + (1|TRIAL),
+  data = sim_df_C,
+  family = categorical(link = "logit"),
+  cores = 4,
+  file = 'centred_model_null_sim',
+  control = list(adapt_delta = 0.99),
+  prior = priors_sim_null,
+  seed = 295,
+  warmup = 2000,
+  iter = 4000,
+  save_pars = save_pars(all = TRUE)
+)
+
+fit_C    <- add_criterion(fit_C,    "loo")
+fit_C_null <- add_criterion(fit_C_null, "loo")
+loo_compare(fit_C, fit_C_null)
+```
+
+#### Rights
+
+```{r}
+sim_df_R <- sim_long_1a[sim_long_1a$LOC == 'R',]
+  
+fit_R <- brm(
+  CAT ~ 1 + ORDER + (1|TRIAL),
+  data = sim_df_R,
+  family = categorical(link = "logit"),
+  cores = 4,
+  file = 'right_model_full_sim',
+  control = list(adapt_delta = 0.99),
+  prior = priors_sim_full,
+  seed = 404,
+  warmup = 2000,
+  iter = 4000,
+  save_pars = save_pars(all = TRUE)
+)
+
+summary(fit_R)
+```
+
+```{r}
+fit_R_null <- brm(
+  CAT ~ 1 + (1|TRIAL),
+  data = sim_df_R,
+  family = categorical(link = "logit"),
+  cores = 4,
+  file = 'right_model_null_sim',
+  control = list(adapt_delta = 0.99),
+  prior = priors_sim_null,
+  warmup = 2000,
+  iter = 4000,
+  seed = 505,
+  save_pars = save_pars(all = TRUE)
+)
+
+fit_R    <- add_criterion(fit_R,    "loo")
+fit_R_null <- add_criterion(fit_R_null, "loo")
+loo_compare(fit_R, fit_R_null)
+```

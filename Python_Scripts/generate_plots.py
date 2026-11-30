@@ -1,6 +1,9 @@
 import pandas as pd
 import numpy as np
+import seaborn as sns
+import matplotlib.patches as mpatches
 from matplotlib import pyplot as plt
+
 
 def bootstrap_LXR_confidence_intervals(df, p):
     np.random.seed(13)
@@ -229,3 +232,55 @@ def same_as_dist(ax, seq_df, include_distractors=False, trials=True):
     ax.set_ylim(0, 0.5)
     ax.tick_params(axis='both', which='major', labelsize=10)
     ax.spines[['right', 'top']].set_visible(False)
+
+
+def model_comparison(long_cross_val):
+    g = sns.catplot(
+    data=long_cross_val,
+    col='DEPTH',
+    x = 'MODEL',
+    y = 'GAIN',
+    hue = 'TYPE',
+    kind='strip',     
+    palette= ['#E63946', '#1D3557'],
+    sharey=False,   
+    height=3.9,
+    aspect=1.25,
+    legend=False,   
+    )
+
+    g.map_dataframe(
+        sns.boxplot,
+        x='MODEL',
+        y='GAIN',
+        palette= ['#E63946', '#1D3557'],
+        hue = 'TYPE',
+        linecolor='black', 
+        boxprops=dict(alpha=0.75, edgecolor='black', zorder=10, linewidth=1.25),
+        whiskerprops=dict(zorder=10, linewidth=1.25),                         
+        capprops=dict(zorder=10, linewidth=1.25),                             
+        medianprops=dict(zorder=11, linewidth=1.25),
+        width=0.45,
+        fliersize=0,
+    )
+
+    ckmm_patch = mpatches.Patch(facecolor='#E63946', alpha=0.75, linewidth=1.25, edgecolor='black', label='CKMM')
+    rcm_patch = mpatches.Patch(facecolor='#1D3557', alpha=0.75,  edgecolor='black', label='RMC')
+    g.set_xlabels('')
+    g.axes[0][0].set_ylabel('Log-likelihood gain', fontsize=12)
+    g.axes[0][0].set_yticks([120, 150, 180, 210, 240, 270])
+    g.axes[0][0].set_ylim(105, 285)
+    g.axes[0][0].tick_params(axis='both', which='major', labelsize=11)
+
+
+    g.axes[0][1].set_ylabel('Log-likelihood gain', fontsize=12)
+    g.axes[0][1].set_yticks([200, 250, 300, 350, 400, 450])
+    g.axes[0][1].set_ylim(175, 475)
+    g.axes[0][1].tick_params(axis='both', which='major', labelsize=11)
+
+    g.figure.subplots_adjust(wspace=0.35)
+    g.set_titles(col_template="{col_name}-level", size=12)
+    g.add_legend(handles=[ckmm_patch, rcm_patch], handlelength=1.5,
+        handletextpad=0.5, loc='lower left', bbox_to_anchor=(0.02, -0.05),
+        frameon=False, ncol=2, fontsize=12)
+    g.savefig('Figures/Model Comparison.jpeg', dpi=300)

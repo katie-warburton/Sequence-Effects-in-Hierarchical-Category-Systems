@@ -34,10 +34,11 @@ def get_seq_df(df, items, loc, orders, include_distractors=False):
     items = np.array(items)
     seq_dfs = []
     # long_dfs = []
+    dists = ['I01', 'I03', 'I29', 'I31']
     for lab, first_idx, other_idx in orders:
        first = items[first_idx]
        if include_distractors: #ok to add them to the end because they are never first
-            other = items[other_idx].tolist() + ['I01', 'I03', 'I29', 'I31']
+            other = items[other_idx].tolist() + dists
        else:
            other = items[other_idx].tolist()
        item_subset = loc_df[loc_df['ORDER'] == lab]
@@ -48,7 +49,7 @@ def get_seq_df(df, items, loc, orders, include_distractors=False):
        subseq_df.rename(columns={first: 'FIRST'}, inplace=True)
     #    long_seq = subseq_df.melt(id_vars = ['P_ID', 'STIMULI', 'POOL', 'DEPTH', 'LOC', 'ORDER', 'FIRST', 'FIRST_IT'], value_vars=other, var_name='ITEM', value_name='SAME')
     #    long_seq.rename(columns={first: 'FIRST_CAT'}, inplace=True)
-       subseq_df.rename(columns={other[i] : f'OTH_{i+1}' for i in range(len(other))}, inplace=True)
+       subseq_df.rename(columns={other[i] : f'DIST_{i+1}' if other[i] in dists else f'OTH_{i+1}' for i in range(len(other))}, inplace=True)
        seq_dfs.append(subseq_df)
     #    long_dfs.append(long_seq)
     return pd.concat(seq_dfs)#, pd.concat(long_dfs)

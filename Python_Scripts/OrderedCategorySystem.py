@@ -1,5 +1,9 @@
 '''
-IMPLICIT ASSUMPTION: items in trees are ordered based on item_idx, categories are ordered 
+We assume items in trees are ordered based on item_idx and that categories are ordered. 
+Specific ordering assumptions:
+- Sibling categories have a fixed left-to-right order.
+- New items are inserted into categories according to item_idx, but category positions themselves
+  are not re-sorted based on the items placed in them
 '''
 import json
 import bisect
@@ -219,11 +223,11 @@ def get_distance_mat(items, min_it=None, max_it=None, noise=0):
 
 def compute_possible_scores(trials, item_space, folder='Python_Scripts/BaseSystems'):
     D, item_hash = get_distance_mat(item_space)
-    lookUpTree = defaultdict(lambda: None)
     # two_level_data = {tr['P_ID']: [] for tr in trials}
     # three_level_data = {tr['P_ID']: [] for tr in trials}
     all_data = {tr['P_ID']: [] for tr in trials}
     for tr in trials:
+        lookUpTree = defaultdict(lambda: None)
         d = tr['DEPTH']
         cat_assigns = tr['ITEMS']
         if d == 2:
