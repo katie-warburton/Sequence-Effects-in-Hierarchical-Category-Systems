@@ -5,34 +5,48 @@ format: html
 editor: visual
 ---
 
-### Imports
+## Imports
 
 ```{r message=FALSE, warning=FALSE, results='hide'}
 library(dplyr) 
 library(tidyverse)
 library("rcompanion")
+library(survey)
+library(brms)
+library(lmtest) 
 
 set.seed(13)
 ```
 
-### Data
+## Human
 
 ```{r}
-df <- read.csv('../Data/level2_trial_data.csv',  na.strings=c("","NA"))  
+df <- read.csv('../Data/processed_human_data.csv',  na.strings=c("","NA"))  
 
 items <- sprintf("I%02d", 9:23)
 
 df_long <- df %>% pivot_longer(cols=all_of(items), 
                                values_to = 'CAT') %>% 
   drop_na() %>% 
-  select(all_of(c('P_ID', 'DEPTH', 'LOC', 'ORDER', 'CAT', 'STIMULI', 'POOL')))
+  select(all_of(c('P_ID', 'DEPTH', 'LOC', 'ORDER', 'CAT', 'STIMULI', 'POOL', 'SCORE')))
+
+df_long$TRIAL <- paste(df_long$P_ID, df_long$STIMULI, sep='_')
+
+df_rs <- svydesign(
+  id = ~TRIAL,
+  nest = TRUE,  
+  weights = rep(1, nrow(df_long)),
+  data = df_long
+)
 ```
+
+### Overall category assignment
 
 ```{r}
 round(table(df_long$CAT) / sum(table(df_long$CAT)), 3)
 ```
 
-Does category assignment differ by participant pool?
+### Category assignment by participant pool
 
 ```{r}
 cat_by_pool <- table(df_long$POOL, df_long$CAT)
@@ -40,7 +54,11 @@ cat_by_pool <- table(df_long$POOL, df_long$CAT)
 cat_by_pool
 
 round(t(apply(cat_by_pool,1, function(x) x/sum(x))), 3)
+```
 
+#### Chi-squared test of homogeneity
+
+```{r}
 t_pool <- chisq.test(cat_by_pool)
 t_pool 
 round(cramerV(cat_by_pool), 2)
@@ -48,7 +66,16 @@ round(cramerV(cat_by_pool), 2)
 chisq.test(cat_by_pool)$stdre
 ```
 
-Does category assignment differ by location?
+#### Rao-Scott chi-squared test of homogeneity
+
+From Rao, J. N. K., & Scott, A. J. (1981). The Analysis of Categorical Data from Complex Sample Surveys: Chi-Squared Tests for Goodness of Fit and Independence in Two-Way Tables.
+
+```{r}
+rs_chisq <- svychisq(~POOL + CAT, design = df_rs, statistic = "Chisq")
+rs_chisq
+```
+
+### Category assignment by location
 
 ```{r}
 cat_by_loc <- table(df_long$LOC, df_long$CAT)
@@ -56,7 +83,11 @@ cat_by_loc <- table(df_long$LOC, df_long$CAT)
 cat_by_loc
 
 round(t(apply(cat_by_loc,1, function(x) x/sum(x))), 3)
+```
 
+#### Chi-squared test of independence
+
+```{r}
 t <- chisq.test(cat_by_loc)
 t
 round(cramerV(cat_by_loc), 2)
@@ -64,7 +95,14 @@ round(cramerV(cat_by_loc), 2)
 chisq.test(cat_by_loc)$stdre
 ```
 
-Does category assignment differ by stimuli set
+#### Rao-Scott chi-squared test of independence
+
+```{r}
+rs_chisq <- svychisq(~LOC + CAT, design = df_rs, statistic = "Chisq")
+print(rs_chisq)
+```
+
+### Category assignment by stimulus set
 
 ```{r}
 cat_by_set <- table(df_long$STIMULI, df_long$CAT)
@@ -72,7 +110,11 @@ cat_by_set <- table(df_long$STIMULI, df_long$CAT)
 cat_by_set
 
 round(t(apply(cat_by_set,1, function(x) x/sum(x))), 3)
+```
 
+#### Chi-squared test of independence
+
+```{r}
 t_set <-chisq.test(cat_by_set)
 t_set
 
@@ -81,8 +123,20 @@ round(cramerV(cat_by_set), 2)
 chisq.test(cat_by_set)$stdre
 ```
 
+#### Rao-Scott chi-squared test of independence
+
 ```{r}
-sim_df <- read.csv('../Data/sim_level2_trial_data.csv',  na.strings=c("","NA"))  
+rs_chisq <- svychisq(~STIMULI + CAT, design = df_rs, statistic = "Chisq")
+print(rs_chisq)
+```
+
+## Simulated Data
+
+We do not simulate stimulus or participant pool variation and therefore only look at the effect of location on item category assignment in the simulated data.
+
+```{r}
+
+sim_df <- read.csv('../Data/processed_simulated_data.csv',  na.strings=c("","NA"))  
 
 items <- sprintf("I%02d", 9:23)
 
@@ -90,9 +144,23 @@ sim_df_long <- sim_df %>% pivot_longer(cols=all_of(items),
                                values_to = 'CAT') %>% 
   drop_na() %>% 
   select(all_of(c('P_ID', 'DEPTH', 'LOC', 'ORDER', 'CAT', 'STIMULI', 'POOL')))
+sim_df_long <- rename(sim_df_long, TRIAL = P_ID)
 
+sim_df_rs <- svydesign(
+  id = ~TRIAL,
+  nest = TRUE,  
+  weights = rep(1, nrow(sim_df_long)),
+  data = sim_df_long
+)
+```
+
+### Overall category assignment
+
+```{r}
 round(table(sim_df_long$CAT) / sum(table(sim_df_long$CAT)), 3)
 ```
+
+### Category assignment by location
 
 ```{r}
 cat_by_loc <- table(sim_df_long$LOC, sim_df_long$CAT)
@@ -100,10 +168,22 @@ cat_by_loc <- table(sim_df_long$LOC, sim_df_long$CAT)
 cat_by_loc
 
 round(t(apply(cat_by_loc,1, function(x) x/sum(x))), 3)
+```
 
+#### Chi-squared test of independence
+
+```{r}
 t <- chisq.test(cat_by_loc)
 t
 round(cramerV(cat_by_loc), 2)
 
 chisq.test(cat_by_loc)$stdre
+
+```
+
+#### Rao-Scott chi-squared test of independence
+
+```{r}
+rs_chisq <- svychisq(~LOC + CAT, design = sim_df_rs, statistic = "Chisq")
+print(rs_chisq)
 ```

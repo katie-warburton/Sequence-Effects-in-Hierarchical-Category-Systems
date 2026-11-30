@@ -1,0 +1,108 @@
+---
+title: "Hypothesis 4 - Exploratory Score Analysis"
+format: html
+editor: visual
+---
+
+## Imports
+
+```{r}
+library(lme4)
+library(dplyr) 
+library(tidyverse)
+library(lmtest) 
+
+```
+
+## Hypothesis
+
+Participants create the least optimal category systems when item order conflicts with item location
+
+### Human
+
+```{r}
+df <- read.csv('../Data/processed_human_data.csv',  na.strings=c("","NA"))  
+
+items <- sprintf("I%02d", 9:23)
+
+df_long <- df %>% pivot_longer(cols=all_of(items), 
+                               values_to = 'CAT') %>% 
+  drop_na() %>% 
+  select(all_of(c('P_ID', 'DEPTH', 'LOC', 'ORDER', 'CAT', 'STIMULI', 'POOL', 'SCORE')))
+```
+
+#### Left
+
+```{r}
+l_data <- df[df$LOC == 'L',]
+l_model <- lmer(SCORE ~ ORDER + (1|P_ID) + (1|STIMULI), data=l_data)
+l_model_null <- lmer(SCORE ~ (1|P_ID) + (1|STIMULI), data=l_data)
+summary(l_model)
+```
+
+```{r}
+lrtest(l_model_null, l_model)
+round(fixef(l_model),2)
+round(confint(l_model, method = "Wald", parm='beta_'), 2)
+```
+
+### Right
+
+```{r}
+r_data <- df[df$LOC == 'R',]
+r_model <- lmer(SCORE ~ ORDER  + (1|P_ID) + (1|STIMULI), data=r_data)
+r_model_null <- lmer(SCORE ~ (1|P_ID) + (1|STIMULI), data=r_data)
+summary(r_model)
+
+```
+
+```{r}
+lrtest(r_model_null, r_model)
+round(fixef(r_model),2)
+round(confint(r_model, method = "Wald", parm='beta_'), 2)
+```
+
+### Simulated 
+
+```{r}
+sim_df <- read.csv('../Data/processed_simulated_data.csv',  na.strings=c("","NA"))  
+
+items <- sprintf("I%02d", 9:23)
+
+sim_df_long <- sim_df %>% pivot_longer(cols=all_of(items), 
+                               values_to = 'CAT') %>% 
+  drop_na() %>% 
+  select(all_of(c('P_ID', 'DEPTH', 'LOC', 'ORDER', 'CAT', 'STIMULI', 'POOL')))
+sim_df_long <- rename(sim_df_long, TRIAL = P_ID)
+```
+
+#### Left
+
+```{r}
+l_data <- sim_df[sim_df$LOC == 'L',]
+l_model <- lm(SCORE ~ ORDER, data=l_data)
+l_model_null <- lm(SCORE ~ 1, data=l_data)
+summary(l_model)
+
+```
+
+```{r}
+lrtest(l_model_null, l_model)
+round(coef(l_model),2)
+round(confint(l_model, method = "Wald"), 2)
+```
+
+#### Rights
+
+```{r}
+r_data <- sim_df[sim_df$LOC == 'R',]
+r_model <- lm(SCORE ~ ORDER, data=r_data)
+r_model_null <- lm(SCORE ~ 1, data=r_data)
+summary(r_model)
+```
+
+```{r}
+lrtest(r_model_null, r_model)
+round(coef(r_model),2)
+round(confint(r_model, method = "Wald"), 2)
+```
