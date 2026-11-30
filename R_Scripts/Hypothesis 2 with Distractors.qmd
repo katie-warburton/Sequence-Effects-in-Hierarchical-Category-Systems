@@ -16,10 +16,10 @@ library(lmtest)
 library(tidyverse)
 ```
 
-## Data 
+## Data
 
 ```{r}
-df <- read.csv('../../Data/human_hyp2_df_with_distractors.csv',  na.strings=c("","NA"))  
+df <- read.csv('../Data/human_hyp2_df_with_distractors.csv',  na.strings=c("","NA"))  
 
 df_long <- df %>% pivot_longer(cols=all_of(c('OTH_1', 'OTH_2', 'OTH_3', 'OTH_4', 
                                   'OTH_5', 'OTH_6', 'OTH_7', 'OTH_8', 'DIST_9',

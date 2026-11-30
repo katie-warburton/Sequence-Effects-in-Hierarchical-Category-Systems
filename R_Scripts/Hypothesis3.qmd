@@ -1,11 +1,11 @@
 ---
-title: "Hypothesis 3 (PROLIFIC)"
+title: "Hypothesis 3"
 author: "Katie Warburton"
 format: html
 editor: visual
 ---
 
-### Imports
+## Imports
 
 ```{r message=FALSE, warning=FALSE, results='hide'}
 library(stringr) 
@@ -14,14 +14,18 @@ library(dplyr)
 library(lme4) 
 library(ggplot2) 
 library(lmtest) 
-
-set.seed(13)
 ```
 
-### Data
+## Hypothesis
+
+Depth has an effect such that a new category (X) will appear more often in the 2-level than in the 3-level condition.
+
+## Frequentist
+
+### Human
 
 ```{r}
-df <- read.csv('../Data/level2_trial_data.csv',  na.strings=c("","NA"))  
+df <- read.csv('../Data/processed_human_data.csv',  na.strings=c("","NA"))  
 df$DEPTH <- relevel(factor(df$DEPTH), ref='3')
 df$HAS_X <- as.numeric(df$NUM_X > 0)
 
@@ -31,36 +35,27 @@ tab <- t(apply(tab,1, function(x) x/sum(x)))
 round(tab[,2],3)
 ```
 
-### Hypothesis
-
-Depth has an effect such that a new category (X) will appear more often in the 2-level than in the 3-level condition.
-
-### Frequentist
-
 ```{r}
+set.seed(13)
+
 m1 <- glmer(HAS_X ~ 1 + DEPTH + (1|P_ID) + (1|STIMULI),
             family = binomial,
             data = df)
 
-m1.1 <- glmer(HAS_X ~ 1 + DEPTH + (1|POOL/P_ID) + (1|STIMULI),
-            family = binomial,
-            data = df)
 
-lrtest(m1, m1.1)
-
-```
-
-```{r}
 m0 <- glmer(HAS_X ~ 1 + (1|P_ID)  + (1|STIMULI),
             family = binomial,
             data = df)
 lrtest(m0, m1)
 round(fixef(m1), 2)
 round(confint(m1, parm='DEPTH2', method='Wald'), 2)
+VarCorr(m1)
 ```
 
+### Simulated
+
 ```{r}
-sim_df <- read.csv('../Data/sim_level2_trial_data.csv',  na.strings=c("","NA"))  
+sim_df <- read.csv('../Data/processed_simulated_data.csv',  na.strings=c("","NA"))  
 
 sim_df$DEPTH <- relevel(factor(sim_df$DEPTH), ref='3')
 sim_df$HAS_X <- as.numeric(sim_df$NUM_X > 0)
@@ -73,6 +68,7 @@ round(tab[,2],3)
 ```
 
 ```{r}
+set.seed(13)
 m1 <- glm(HAS_X ~ 1 + DEPTH,
             family = binomial,
             data = sim_df)
@@ -84,4 +80,39 @@ lrtest(m0, m1)
 
 round(coef(m1)["DEPTH2"], 2)
 round(confint(m1, parm='DEPTH2', method='Wald'), 2)
+```
+
+```{r}
+library(brms)
+library(bayesplot)
+library(reshape2)
+library(bridgesampling)
+```
+
+### Human
+
+```{r}
+fit_3 <- brm(
+   HAS_X ~ 1 + DEPTH + (1|P_ID)  + (1|STIMULI),
+   data = df,
+   control = list(adapt_delta = 0.99),
+   family = bernoulli(link = "logit"),
+   cores = 4,
+   seed = 178,
+   file='fit_3_randint')
+summary(fit_3)   
+```
+
+### Simulated
+
+```{r}
+fit_3 <- brm(
+   HAS_X ~ 1 + DEPTH,
+   data = sim_df,
+   control = list(adapt_delta = 0.99),
+   family = bernoulli(link = "logit"),
+   cores = 4,
+   seed = 179,
+   file='fit_3_sim_randint')
+summary(fit_3)   
 ```

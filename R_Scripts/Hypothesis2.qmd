@@ -92,6 +92,7 @@ round(confint(m1, parm='(Intercept)', method='Wald'), 2)
 intercept <- coef(summary(m1))[1]
 prob <- exp(intercept) / (1 + exp(intercept))
 
+VarCorr(m1)
 print(prob)
 ```
 
